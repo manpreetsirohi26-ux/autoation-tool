@@ -1,0 +1,24 @@
+{
+  "name": "autoation-tool",
+  "version": "1.0.0",
+  "description": "A mobile-friendly, single-page content calendar generator built with HTML, CSS and JavaScript. It uses the Groq API to create an editable social media calendar and stores the calendar in your browser.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/manpreetsirohi26-ux/autoation-tool.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/manpreetsirohi26-ux/autoation-tool/issues"
+  },
+  "homepage": "https://github.com/manpreetsirohi26-ux/autoation-tool#readme",
+  "dependencies": {
+    "sharp": "^0.35.6"
+  }
+}
