@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Generate and edit a social media content calendar with Gemini.">
+  <title>Content Calendar Agent</title>
+  <style>
+    :root {
+      --pink: #d94f70;
+      --pink-dark: #ad3152;
+      --pink-soft: #fce8ed;
+      --cream: #fff9f1;
+      --cream-dark: #f6eadc;
+      --ink: #33282c;
+      --muted: #74666b;
+      --white: #ffffff;
+      --border: #ead8d3;
+      --danger: #b42318;
+      --success: #217a4b;
+      --shadow: 0 18px 45px rgba(111, 57, 67, .11);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at top right, rgba(217, 79, 112, .12), transparent 28rem),
+        var(--cream);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.5;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    .page {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 48px 0 72px;
+    }
+
+    .hero {
+      margin-bottom: 24px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      margin: 0 0 8px;
+      color: var(--pink-dark);
+      font-size: .78rem;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 6vw, 3.5rem);
+      line-height: 1.1;
+      letter-spacing: -.04em;
+    }
+
+    .subtitle {
+      max-width: 690px;
+      margin: 14px auto 0;
+      color: var(--muted);
+      font-size: 1.05rem;
+    }
+
+    .card {
+      padding: 24px;
+      border: 1px solid rgba(234, 216, 211, .85);
+      border-radius: 24px;
+      background: rgba(255, 255, 255, .92);
+      box-shadow: var(--shadow);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      font-size: .86rem;
+      font-weight: 750;
+    }
+
+    input,
+    select {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      outline: none;
+      background: var(--white);
+      color: var(--ink);
+      transition: border-color .2s, box-shadow .2s;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--pink);
+      box-shadow: 0 0 0 3px rgba(217, 79, 112, .12);
+    }
+
+    .key-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+
+    .key-row button {
+      min-width: 76px;
+    }
+
+    .hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: .78rem;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 10px 16px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: var(--pink);
+      color: var(--white);
+      font-weight: 800;
+      transition: transform .15s, background .15s, border-color .15s;
+    }
+
+    .btn:hover {
+      background: var(--pink-dark);
+      transform: translateY(-1px);
+    }
+
+    .btn.secondary {
+      border-color: var(--border);
+      background: var(--white);
+      color: var(--ink);
+    }
+
+    .btn.secondary:hover {
+      border-color: var(--pink);
+      background: var(--pink-soft);
+    }
+
+    .btn.small {
+      min-height: 36px;
+      padding: 7px 11px;
+      font-size: .78rem;
+    }
+
+    .btn:disabled {
+      cursor: not-allowed;
+      opacity: .55;
+      transform: none;
+    }
+
+    .status {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: .9rem;
+    }
+
+    .status.visible {
+      display: flex;
+    }
+
+    .status.error {
+      background: #fee4e2;
+      color: var(--danger);
+    }
+
+    .status.success {
+      background: #dff7e9;
+      color: var(--success);
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(217, 79, 112, .25);
+      border-top-color: var(--pink);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+
+    .status.loading {
+      background: var(--pink-soft);
+      color: var(--pink-dark);
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .calendar-section {
+      margin-top: 26px;
+    }
+
+    .calendar-head {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+
+    .calendar-head h2 {
+      margin: 0;
+      font-size: 1.35rem;
+    }
+
+    .calendar-head p {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: .86rem;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--white);
+    }
+
+    table {
+      width: 100%;
+      min-width: 1080px;
+      border-collapse: collapse;
+    }
+
+    th,
+    td {
+      padding: 13px;
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--cream-dark);
+      font-size: .76rem;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+
+    td {
+      min-width: 150px;
+      font-size: .88rem;
+    }
+
+    th:last-child,
+    td:last-child {
+      border-right: 0;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    [contenteditable="true"] {
+      min-height: 32px;
+      padding: 5px;
+      border-radius: 7px;
+      outline: none;
+      white-space: pre-wrap;
+    }
+
+    [contenteditable="true"]:focus {
+      background: var(--pink-soft);
+      box-shadow: inset 0 0 0 1px var(--pink);
+    }
+
+    .empty {
+      padding: 42px 20px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .row-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 116px;
+    }
+
+    .copy-feedback {
+      color: var(--success);
+      font-size: .74rem;
+    }
+
+    @media (max-width: 760px) {
+      .page {
+        width: min(100% - 20px, 1180px);
+        padding: 28px 0 48px;
+      }
+
+      .card {
+        padding: 18px;
+        border-radius: 18px;
+      }
+
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .field.full {
+        grid-column: auto;
+      }
+
+      .actions {
+        flex-direction: column;
+      }
+
+      .actions .btn {
+        width: 100%;
+      }
+
+      .calendar-head {
+        align-items: start;
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <p class="eyebrow">AI-powered planning</p>
+      <h1>Content Calendar Agent</h1>
+      <p class="subtitle">Turn a few details into a ready-to-edit social media calendar, powered by Gemini.</p>
+    </header>
+
+    <section class="card" aria-labelledby="setup-title">
+      <h2 id="setup-title" style="margin-top:0">Build your calendar</h2>
+      <form id="calendar-form">
+        <div class="form-grid">
+          <div class="field">
+            <label for="business-name">Business name</label>
+            <input id="business-name" name="businessName" required autocomplete="organization" placeholder="e.g. Bloom Bakery">
+          </div>
+
+          <div class="field">
+            <label for="business-type">Business type</label>
+            <input id="business-type" name="businessType" required placeholder="e.g. Bakery and cafe">
+          </div>
+
+          <div class="field">
+            <label for="target-audience">Target audience</label>
+            <input id="target-audience" name="targetAudience" required placeholder="e.g. Local families">
+          </div>
+
+          <div class="field">
+            <label for="platform">Platform</label>
+            <select id="platform" name="platform" required>
+              <option value="Instagram">Instagram</option>
+              <option value="Facebook">Facebook</option>
+              <option value="YouTube">YouTube</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="language">Language</label>
+            <select id="language" name="language" required>
+              <option value="English">English</option>
+              <option value="Hindi">Hindi</option>
+              <option value="Hinglish">Hinglish</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="start-date">Start date</label>
+            <input id="start-date" name="startDate" type="date" required>
+          </div>
+
+          <div class="field">
+            <label for="days">Number of days</label>
+            <select id="days" name="days" required>
+              <option value="7">7 days</option>
+              <option value="15">15 days</option>
+              <option value="30">30 days</option>
+            </select>
+          </div>
+
+          <div class="field full">
+            <label for="api-key">Gemini API key</label>
+            <div class="key-row">
+              <input id="api-key" name="apiKey" type="password" required autocomplete="off" placeholder="Paste your Gemini API key">
+              <button id="toggle-key" class="btn secondary" type="button" aria-controls="api-key">Show</button>
+            </div>
+            <p class="hint">Your key stays in this browser tab and is never saved to localStorage.</p>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="generate-btn" class="btn" type="submit">Generate Calendar</button>
+          <button id="save-btn" class="btn secondary" type="button">Save Calendar</button>
+          <button id="download-btn" class="btn secondary" type="button" disabled>Download CSV</button>
+        </div>
+      </form>
+
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="calendar-section" aria-labelledby="calendar-title">
+      <div class="calendar-head">
+        <div>
+          <h2 id="calendar-title">Your content calendar</h2>
+          <p>Click any table cell to edit it. Changes are kept when you save.</p>
+        </div>
+      </div>
+
+      <div id="table-wrap" class="table-wrap">
+        <div class="empty">Generate a calendar to see your posts here.</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
+      const STORAGE_KEY = "content-calendar-agent-v1";
+      const columns = [
+        ["date", "Date"],
+        ["day", "Day"],
+        ["postIdea", "Post idea"],
+        ["contentType", "Content type"],
+        ["caption", "Caption"],
+        ["hashtags", "Hashtags"],
+        ["bestTime", "Best time"],
+        ["actions", "Actions"]
+      ];
+
+      const form = document.getElementById("calendar-form");
+      const apiKeyInput = document.getElementById("api-key");
+      const toggleKeyButton = document.getElementById("toggle-key");
+      const generateButton = document.getElementById("generate-btn");
+      const saveButton = document.getElementById("save-btn");
+      const downloadButton = document.getElementById("download-btn");
+      const tableWrap = document.getElementById("table-wrap");
+      const statusElement = document.getElementById("status");
+      const startDateInput = document.getElementById("start-date");
+
+      let calendar = [];
+      let formSettings = null;
+
+      function localISODate(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+      }
+
+      function setToday() {
+        const today = new Date();
+        startDateInput.value = localISODate(today);
+      }
+
+      function setStatus(message, type = "success") {
+        statusElement.className = `status visible ${type}`;
+        if (type === "loading") {
+          statusElement.innerHTML = '<span class="spinner" aria-hidden="true"></span><span></span>';
+          statusElement.lastElementChild.textContent = message;
+        } else {
+          statusElement.textContent = message;
+        }
+      }
+
+      function clearStatus() {
+        statusElement.className = "status";
+        statusElement.textContent = "";
+      }
+
+      function escapeHTML(value) {
+        return String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#039;");
+      }
+
+      function getSettings() {
+        const data = new FormData(form);
+        return {
+          businessName: String(data.get("businessName") || "").trim(),
+          businessType: String(data.get("businessType") || "").trim(),
+          targetAudience: String(data.get("targetAudience") || "").trim(),
+          platform: String(data.get("platform") || ""),
+          language: String(data.get("language") || ""),
+          startDate: String(data.get("startDate") || ""),
+          days: Number(data.get("days"))
+        };
+      }
+
+      function formatDate(dateString) {
+        const [year, month, day] = dateString.split("-").map(Number);
+        const date = new Date(year, month - 1, day);
+        return new Intl.DateTimeFormat("en-US", {
+          weekday: "long",
+          year: "numeric",
+          month: "short",
+          day: "numeric"
+        }).format(date);
+      }
+
+      function dateAtOffset(startDate, offset) {
+        const [year, month, day] = startDate.split("-").map(Number);
+        const date = new Date(year, month - 1, day);
+        date.setDate(date.getDate() + offset);
+        return localISODate(date);
+      }
+
+      function buildPrompt(settings, targetDate, targetIndex, count = 1) {
+        const dateList = Array.from({ length: count }, (_, index) => {
+          const offset = targetIndex + index;
+          return dateAtOffset(settings.startDate, offset);
+        });
+
+        return [
+          "Create a social media content calendar.",
+          `Business name: ${settings.businessName}`,
+          `Business type: ${settings.businessType}`,
+          `Target audience: ${settings.targetAudience}`,
+          `Platform: ${settings.platform}`,
+          `Language: ${settings.language}`,
+          `Requested date(s): ${dateList.join(", ")}`,
+          "Generate one unique post per requested date.",
+          "Use varied, useful ideas and vary contentType across reel, post, story, and carousel.",
+          "Return JSON only with a top-level array. Each item must contain exactly these string fields:",
+          "date, day, postIdea, contentType, caption, hashtags, bestTime.",
+          "date must be YYYY-MM-DD. day must be the full weekday name.",
+          "contentType must be one of reel, post, story, or carousel.",
+          "hashtags must be a string containing relevant hashtags.",
+          "bestTime must be a practical local posting time such as 7:30 PM.",
+          `The target date for a single-day regeneration is ${targetDate}.`
+        ].join("\n");
+      }
+
+      function responseSchema() {
+        return {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              date: { type: "string" },
+              day: { type: "string" },
+              postIdea: { type: "string" },
+              contentType: { type: "string", enum: ["reel", "post", "story", "carousel"] },
+              caption: { type: "string" },
+              hashtags: { type: "string" },
+              bestTime: { type: "string" }
+            },
+            required: ["date", "day", "postIdea", "contentType", "caption", "hashtags", "bestTime"]
+          }
+        };
+      }
+
+      async function callGemini(apiKey, prompt, expectedCount) {
+        let response;
+        try {
+          response = await fetch(API_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey
+            },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: {
+                responseMimeType: "application/json",
+                responseSchema: responseSchema()
+              }
+            })
+          });
+        } catch {
+          throw new Error("Could not reach Gemini. Check your internet connection and browser API access.");
+        }
+
+        let payload;
+        try {
+          payload = await response.json();
+        } catch {
+          throw new Error("Gemini returned a response that could not be read.");
+        }
+
+        if (!response.ok) {
+          const apiMessage = payload?.error?.message;
+          throw new Error(apiMessage ? `Gemini API error: ${apiMessage}` : `Gemini API error (${response.status}).`);
+        }
+
+        const text = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) {
+          throw new Error("Gemini did not return any calendar data.");
+        }
+
+        let parsed;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          throw new Error("Gemini returned invalid JSON. Please try again.");
+        }
+
+        if (!Array.isArray(parsed) || parsed.length !== expectedCount) {
+          throw new Error(`Gemini returned ${Array.isArray(parsed) ? parsed.length : "an invalid result"} items; expected ${expectedCount}.`);
+        }
+
+        const valid = parsed.every((item) =>
+          item && typeof item === "object" &&
+          ["date", "day", "postIdea", "contentType", "caption", "hashtags", "bestTime"].every(
+            (key) => typeof item[key] === "string"
+          ) &&
+          ["reel", "post", "story", "carousel"].includes(item.contentType)
+        );
+
+        if (!valid) {
+          throw new Error("Gemini returned calendar data with an unexpected format.");
+        }
+
+        return parsed;
+      }
+
+      function renderCalendar() {
+        if (!calendar.length) {
+          tableWrap.innerHTML = '<div class="empty">Generate a calendar to see your posts here.</div>';
+          downloadButton.disabled = true;
+          return;
+        }
+
+        const header = columns.map(([, label]) => `<th scope="col">${label}</th>`).join("");
+        const rows = calendar.map((item, index) => {
+          const cells = columns.slice(0, -1).map(([key, label]) => `
+            <td>
+              <div
+                contenteditable="true"
+                role="textbox"
+                aria-label="${escapeHTML(label)} for row ${index + 1}"
+                data-index="${index}"
+                data-key="${key}"
+              >${escapeHTML(item[key])}</div>
+            </td>
+          `).join("");
+
+          return `
+            <tr>
+              ${cells}
+              <td>
+                <div class="row-actions">
+                  <button class="btn small secondary" type="button" data-action="regenerate" data-index="${index}">
+                    Regenerate
+                  </button>
+                  <button class="btn small secondary" type="button" data-action="copy" data-index="${index}">
+                    Copy caption
+                  </button>
+                  <span class="copy-feedback" aria-live="polite"></span>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join("");
+
+        tableWrap.innerHTML = `
+          <table>
+            <thead><tr>${header}</tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        `;
+        downloadButton.disabled = false;
+      }
+
+      function updateCalendarFromTable() {
+        tableWrap.querySelectorAll("[contenteditable][data-index][data-key]").forEach((cell) => {
+          const index = Number(cell.dataset.index);
+          const key = cell.dataset.key;
+          calendar[index][key] = cell.textContent.trim();
+        });
+      }
+
+      function saveCalendar() {
+        updateCalendarFromTable();
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            calendar,
+            formSettings,
+            savedAt: new Date().toISOString()
+          }));
+          setStatus("Calendar saved in this browser.", "success");
+        } catch {
+          setStatus("Could not save the calendar. Browser storage may be unavailable.", "error");
+        }
+      }
+
+      function loadCalendar() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          if (!saved || !Array.isArray(saved.calendar)) {
+            return;
+          }
+          calendar = saved.calendar;
+          formSettings = saved.formSettings || null;
+          if (formSettings) {
+            for (const [key, value] of Object.entries(formSettings)) {
+              const input = form.elements[key];
+              if (input && key !== "apiKey") {
+                input.value = value;
+              }
+            }
+          }
+          renderCalendar();
+          setStatus("Saved calendar loaded.", "success");
+        } catch {
+          setStatus("A saved calendar could not be loaded. Generate a new one.", "error");
+        }
+      }
+
+      function csvEscape(value) {
+        const text = String(value ?? "");
+        if (/[",\r\n]/.test(text)) {
+          return `"${text.replaceAll('"', '""')}"`;
+        }
+        return text;
+      }
+
+      function downloadCSV() {
+        updateCalendarFromTable();
+        const headers = columns.slice(0, -1).map(([, label]) => label);
+        const rows = calendar.map((item) =>
+          columns.slice(0, -1).map(([key]) => csvEscape(item[key])).join(",")
+        );
+        const csv = [headers.map(csvEscape).join(","), ...rows].join("\r\n");
+        const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `content-calendar-${localISODate(new Date())}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        setStatus("CSV downloaded.", "success");
+      }
+
+      async function copyCaption(index, button) {
+        const caption = calendar[index]?.caption || "";
+        try {
+          await navigator.clipboard.writeText(caption);
+          const feedback = button.parentElement.querySelector(".copy-feedback");
+          feedback.textContent = "Copied!";
+          window.setTimeout(() => {
+            feedback.textContent = "";
+          }, 1600);
+        } catch {
+          setStatus("Copy failed. Check browser clipboard permissions.", "error");
+        }
+      }
+
+      async function regenerateDay(index, button) {
+        const apiKey = apiKeyInput.value.trim();
+        if (!apiKey) {
+          setStatus("Enter your Gemini API key to regenerate a day.", "error");
+          apiKeyInput.focus();
+          return;
+        }
+
+        if (!formSettings) {
+          setStatus("Generate a calendar first so the day can be regenerated.", "error");
+          return;
+        }
+
+        const original = button.textContent;
+        button.disabled = true;
+        button.textContent = "Regenerating...";
+        setStatus(`Regenerating ${calendar[index].date}...`, "loading");
+
+        try {
+          const prompt = buildPrompt(formSettings, calendar[index].date, index, 1);
+          const [replacement] = await callGemini(apiKey, prompt, 1);
+          replacement.date = calendar[index].date;
+          replacement.day = calendar[index].day;
+          calendar[index] = replacement;
+          renderCalendar();
+          saveCalendar();
+          setStatus(`${replacement.date} regenerated and saved.`, "success");
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Could not regenerate this day.", "error");
+          button.disabled = false;
+          button.textContent = original;
+        }
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const apiKey = apiKeyInput.value.trim();
+        if (!apiKey) {
+          setStatus("Enter your Gemini API key.", "error");
+          apiKeyInput.focus();
+          return;
+        }
+
+        const settings = getSettings();
+        if (!settings.businessName || !settings.businessType || !settings.targetAudience || !settings.startDate) {
+          setStatus("Complete all calendar details.", "error");
+          return;
+        }
+
+        generateButton.disabled = true;
+        generateButton.textContent = "Generating...";
+        setStatus(`Creating ${settings.days} days...`, "loading");
+
+        try {
+          const prompt = buildPrompt(settings, settings.startDate, 0, settings.days);
+          const generated = await callGemini(apiKey, prompt, settings.days);
+          calendar = generated;
+          formSettings = settings;
+          renderCalendar();
+          saveCalendar();
+          setStatus(`${settings.days}-day calendar generated and saved.`, "success");
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Could not generate the calendar.", "error");
+        } finally {
+          generateButton.disabled = false;
+          generateButton.textContent = "Generate Calendar";
+        }
+      });
+
+      tableWrap.addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-action]");
+        if (!button) {
+          return;
+        }
+        const index = Number(button.dataset.index);
+        if (button.dataset.action === "copy") {
+          copyCaption(index, button);
+        } else if (button.dataset.action === "regenerate") {
+          regenerateDay(index, button);
+        }
+      });
+
+      tableWrap.addEventListener("input", (event) => {
+        const cell = event.target.closest("[contenteditable][data-index][data-key]");
+        if (cell) {
+          calendar[Number(cell.dataset.index)][cell.dataset.key] = cell.textContent.trim();
+        }
+      });
+
+      toggleKeyButton.addEventListener("click", () => {
+        const isPassword = apiKeyInput.type === "password";
+        apiKeyInput.type = isPassword ? "text" : "password";
+        toggleKeyButton.textContent = isPassword ? "Hide" : "Show";
+        apiKeyInput.focus();
+      });
+
+      saveButton.addEventListener("click", () => {
+        if (!calendar.length) {
+          setStatus("Generate a calendar before saving.", "error");
+          return;
+        }
+        saveCalendar();
+      });
+
+      downloadButton.addEventListener("click", downloadCSV);
+
+      setToday();
+      loadCalendar();
+    })();
+  </script>
+</body>
+</html>
