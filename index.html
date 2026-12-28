@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Generate and edit a social media content calendar with Gemini.">
+  <meta name="description" content="Generate and edit a social media content calendar with Groq.">
   <title>Content Calendar Agent</title>
   <style>
     :root {
@@ -374,7 +374,7 @@
     <header class="hero">
       <p class="eyebrow">AI-powered planning</p>
       <h1>Content Calendar Agent</h1>
-      <p class="subtitle">Turn a few details into a ready-to-edit social media calendar, powered by Gemini.</p>
+      <p class="subtitle">Turn a few details into a ready-to-edit social media calendar, powered by Groq.</p>
     </header>
 
     <section class="card" aria-labelledby="setup-title">
@@ -429,9 +429,9 @@
           </div>
 
           <div class="field full">
-            <label for="api-key">Gemini API key</label>
+            <label for="api-key">Groq API key</label>
             <div class="key-row">
-              <input id="api-key" name="apiKey" type="password" required autocomplete="off" placeholder="Paste your Gemini API key">
+              <input id="api-key" name="apiKey" type="password" required autocomplete="off" placeholder="Paste your Groq API key">
               <button id="toggle-key" class="btn secondary" type="button" aria-controls="api-key">Show</button>
             </div>
             <p class="hint">Your key stays in this browser tab and is never saved to localStorage.</p>
@@ -466,7 +466,8 @@
     (() => {
       "use strict";
 
-      const API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
+      const API_URL = "https://api.groq.com/openai/v1/chat/completions";
+      const GROQ_MODEL = "llama-3.3-70b-versatile";
       const STORAGE_KEY = "content-calendar-agent-v1";
       const columns = [
         ["date", "Date"],
@@ -575,7 +576,8 @@
           `Requested date(s): ${dateList.join(", ")}`,
           "Generate one unique post per requested date.",
           "Use varied, useful ideas and vary contentType across reel, post, story, and carousel.",
-          "Return JSON only with a top-level array. Each item must contain exactly these string fields:",
+          "Return JSON only with a top-level object containing a calendar array.",
+          "Each calendar item must contain exactly these string fields:",
           "date, day, postIdea, contentType, caption, hashtags, bestTime.",
           "date must be YYYY-MM-DD. day must be the full weekday name.",
           "contentType must be one of reel, post, story, or carousel.",
@@ -585,75 +587,65 @@
         ].join("\n");
       }
 
-      function responseSchema() {
-        return {
-          type: "array",
-          items: {
-            type: "object",
-            properties: {
-              date: { type: "string" },
-              day: { type: "string" },
-              postIdea: { type: "string" },
-              contentType: { type: "string", enum: ["reel", "post", "story", "carousel"] },
-              caption: { type: "string" },
-              hashtags: { type: "string" },
-              bestTime: { type: "string" }
-            },
-            required: ["date", "day", "postIdea", "contentType", "caption", "hashtags", "bestTime"]
-          }
-        };
-      }
-
-      async function callGemini(apiKey, prompt, expectedCount) {
+      async function callGroq(apiKey, prompt, expectedCount) {
         let response;
         try {
           response = await fetch(API_URL, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              "x-goog-api-key": apiKey
+              "Authorization": `Bearer ${apiKey}`
             },
             body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: {
-                responseMimeType: "application/json",
-                responseSchema: responseSchema()
-              }
+              model: GROQ_MODEL,
+              messages: [
+                {
+                  role: "system",
+                  content: "You create structured social media calendars. Return valid JSON only."
+                },
+                {
+                  role: "user",
+                  content: prompt
+                }
+              ],
+              response_format: { type: "json_object" },
+              temperature: 0.7
             })
           });
         } catch {
-          throw new Error("Could not reach Gemini. Check your internet connection and browser API access.");
+          throw new Error("Could not reach Groq. Check your internet connection and browser API access.");
         }
 
         let payload;
         try {
           payload = await response.json();
         } catch {
-          throw new Error("Gemini returned a response that could not be read.");
+          throw new Error("Groq returned a response that could not be read.");
         }
 
         if (!response.ok) {
           const apiMessage = payload?.error?.message;
-          throw new Error(apiMessage ? `Gemini API error: ${apiMessage}` : `Gemini API error (${response.status}).`);
+          throw new Error(apiMessage ? `Groq API error: ${apiMessage}` : `Groq API error (${response.status}).`);
         }
 
-        const text = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+        const text = payload?.choices?.[0]?.message?.content;
         if (!text) {
-          throw new Error("Gemini did not return any calendar data.");
+          throw new Error("Groq did not return any calendar data.");
         }
 
         let parsed;
         try {
           parsed = JSON.parse(text);
         } catch {
-          throw new Error("Gemini returned invalid JSON. Please try again.");
+          throw new Error("Groq returned invalid JSON. Please try again.");
         }
 
-        if (!Array.isArray(parsed) || parsed.length !== expectedCount) {
-          throw new Error(`Gemini returned ${Array.isArray(parsed) ? parsed.length : "an invalid result"} items; expected ${expectedCount}.`);
+        const calendarData = parsed?.calendar;
+        if (!Array.isArray(calendarData) || calendarData.length !== expectedCount) {
+          throw new Error(`Groq returned ${Array.isArray(calendarData) ? calendarData.length : "an invalid result"} items; expected ${expectedCount}.`);
         }
 
-        const valid = parsed.every((item) =>
+        const valid = calendarData.every((item) =>
           item && typeof item === "object" &&
           ["date", "day", "postIdea", "contentType", "caption", "hashtags", "bestTime"].every(
             (key) => typeof item[key] === "string"
@@ -662,10 +654,10 @@
         );
 
         if (!valid) {
-          throw new Error("Gemini returned calendar data with an unexpected format.");
+          throw new Error("Groq returned calendar data with an unexpected format.");
         }
 
-        return parsed;
+        return calendarData;
       }
 
       function renderCalendar() {
@@ -805,7 +797,7 @@
       async function regenerateDay(index, button) {
         const apiKey = apiKeyInput.value.trim();
         if (!apiKey) {
-          setStatus("Enter your Gemini API key to regenerate a day.", "error");
+          setStatus("Enter your Groq API key to regenerate a day.", "error");
           apiKeyInput.focus();
           return;
         }
@@ -822,7 +814,7 @@
 
         try {
           const prompt = buildPrompt(formSettings, calendar[index].date, index, 1);
-          const [replacement] = await callGemini(apiKey, prompt, 1);
+          const [replacement] = await callGroq(apiKey, prompt, 1);
           replacement.date = calendar[index].date;
           replacement.day = calendar[index].day;
           calendar[index] = replacement;
@@ -841,7 +833,7 @@
 
         const apiKey = apiKeyInput.value.trim();
         if (!apiKey) {
-          setStatus("Enter your Gemini API key.", "error");
+          setStatus("Enter your Groq API key.", "error");
           apiKeyInput.focus();
           return;
         }
@@ -858,7 +850,7 @@
 
         try {
           const prompt = buildPrompt(settings, settings.startDate, 0, settings.days);
-          const generated = await callGemini(apiKey, prompt, settings.days);
+          const generated = await callGroq(apiKey, prompt, settings.days);
           calendar = generated;
           formSettings = settings;
           renderCalendar();

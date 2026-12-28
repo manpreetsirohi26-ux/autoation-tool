@@ -1,6 +1,6 @@
 # Content Calendar Agent
 
-A mobile-friendly, single-page content calendar generator built with HTML, CSS and JavaScript. It uses the Gemini API to create an editable social media calendar and stores the calendar in your browser.
+A mobile-friendly, single-page content calendar generator built with HTML, CSS and JavaScript. It uses the Groq API to create an editable social media calendar and stores the calendar in your browser.
 
 ## Features
 
@@ -19,11 +19,11 @@ A mobile-friendly, single-page content calendar generator built with HTML, CSS a
 1. Clone or download this repository.
 2. Open `index.html` in a modern browser.
 
-The app uses the Gemini API from the browser, so it requires a valid Gemini API key and a browser/network configuration that allows requests to `generativelanguage.googleapis.com`.
+The app uses the Groq API from the browser, so it requires a valid Groq API key and a browser/network configuration that allows requests to `api.groq.com`.
 
-## Gemini API key
+## Groq API key
 
-1. Create a Gemini API key in Google AI Studio.
+1. Create a Groq API key in the Groq Console.
 2. Paste it into the password field in the app.
 3. The key is kept only in JavaScript memory for the current tab. It is not written to `localStorage`, cookies or a file.
 
@@ -47,5 +47,5 @@ The deployment may take a minute. If the repository is private, GitHub Pages ava
 ## Privacy and storage
 
 - The calendar and form settings are saved in `localStorage` only when you click **Save Calendar** or generate a new calendar.
-- The Gemini API key is not saved.
+- The Groq API key is not saved.
 - Clearing browser site data removes the saved calendar.
