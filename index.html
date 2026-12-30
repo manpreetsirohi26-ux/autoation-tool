@@ -112,7 +112,8 @@
     }
 
     input,
-    select {
+    select,
+    textarea {
       width: 100%;
       min-height: 46px;
       padding: 10px 12px;
@@ -125,9 +126,23 @@
     }
 
     input:focus,
-    select:focus {
+    select:focus,
+    textarea:focus {
       border-color: var(--pink);
       box-shadow: 0 0 0 3px rgba(217, 79, 112, .12);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 96px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      outline: none;
+      background: var(--white);
+      color: var(--ink);
+      resize: vertical;
+      transition: border-color .2s, box-shadow .2s;
     }
 
     .key-row {
@@ -379,6 +394,9 @@
 
     <section class="card" aria-labelledby="setup-title">
       <h2 id="setup-title" style="margin-top:0">Build your calendar</h2>
+      <p class="hint" style="margin:0 0 18px">
+        1. Describe your content. 2. Add your Groq API key. 3. Generate and edit your calendar.
+      </p>
       <form id="calendar-form">
         <div class="form-grid">
           <div class="field">
@@ -394,6 +412,12 @@
           <div class="field">
             <label for="target-audience">Target audience</label>
             <input id="target-audience" name="targetAudience" required placeholder="e.g. Local families">
+          </div>
+
+          <div class="field full">
+            <label for="content-description">Content description</label>
+            <textarea id="content-description" name="description" required placeholder="e.g. Daily tips for beginners to start an online digital marketing business"></textarea>
+            <p class="hint">Describe what you want the posts to teach, promote, or talk about.</p>
           </div>
 
           <div class="field">
@@ -535,6 +559,7 @@
           businessName: String(data.get("businessName") || "").trim(),
           businessType: String(data.get("businessType") || "").trim(),
           targetAudience: String(data.get("targetAudience") || "").trim(),
+          description: String(data.get("description") || "").trim(),
           platform: String(data.get("platform") || ""),
           language: String(data.get("language") || ""),
           startDate: String(data.get("startDate") || ""),
@@ -571,10 +596,13 @@
           `Business name: ${settings.businessName}`,
           `Business type: ${settings.businessType}`,
           `Target audience: ${settings.targetAudience}`,
+          `Content description: ${settings.description}`,
           `Platform: ${settings.platform}`,
           `Language: ${settings.language}`,
           `Requested date(s): ${dateList.join(", ")}`,
           "Generate one unique post per requested date.",
+          `Return exactly ${count} calendar items, one for each requested date.`,
+          `Never return fewer or more than ${count} calendar items.`,
           "Use varied, useful ideas and vary contentType across reel, post, story, and carousel.",
           "Return JSON only with a top-level object containing a calendar array.",
           "Each calendar item must contain exactly these string fields:",
@@ -587,7 +615,7 @@
         ].join("\n");
       }
 
-      async function callGroq(apiKey, prompt, expectedCount) {
+      async function callGroq(apiKey, prompt, expectedCount, attempt = 1) {
         let response;
         try {
           response = await fetch(API_URL, {
@@ -608,7 +636,50 @@
                   content: prompt
                 }
               ],
-              response_format: { type: "json_object" },
+              response_format: {
+                type: "json_schema",
+                json_schema: {
+                  name: "content_calendar",
+                  strict: true,
+                  schema: {
+                    type: "object",
+                    properties: {
+                      calendar: {
+                        type: "array",
+                        minItems: expectedCount,
+                        maxItems: expectedCount,
+                        items: {
+                          type: "object",
+                          properties: {
+                            date: { type: "string" },
+                            day: { type: "string" },
+                            postIdea: { type: "string" },
+                            contentType: {
+                              type: "string",
+                              enum: ["reel", "post", "story", "carousel"]
+                            },
+                            caption: { type: "string" },
+                            hashtags: { type: "string" },
+                            bestTime: { type: "string" }
+                          },
+                          required: [
+                            "date",
+                            "day",
+                            "postIdea",
+                            "contentType",
+                            "caption",
+                            "hashtags",
+                            "bestTime"
+                          ],
+                          additionalProperties: false
+                        }
+                      }
+                    },
+                    required: ["calendar"],
+                    additionalProperties: false
+                  }
+                }
+              },
               temperature: 0.7
             })
           });
@@ -642,6 +713,10 @@
 
         const calendarData = parsed?.calendar;
         if (!Array.isArray(calendarData) || calendarData.length !== expectedCount) {
+          if (attempt === 1) {
+            const retryPrompt = `${prompt}\n\nIMPORTANT: Return exactly ${expectedCount} calendar items. The previous response had ${Array.isArray(calendarData) ? calendarData.length : "an invalid"} items.`;
+            return callGroq(apiKey, retryPrompt, expectedCount, 2);
+          }
           throw new Error(`Groq returned ${Array.isArray(calendarData) ? calendarData.length : "an invalid result"} items; expected ${expectedCount}.`);
         }
 
@@ -839,7 +914,7 @@
         }
 
         const settings = getSettings();
-        if (!settings.businessName || !settings.businessType || !settings.targetAudience || !settings.startDate) {
+        if (!settings.businessName || !settings.businessType || !settings.targetAudience || !settings.description || !settings.startDate) {
           setStatus("Complete all calendar details.", "error");
           return;
         }

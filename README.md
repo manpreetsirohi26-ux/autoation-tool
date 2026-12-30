@@ -7,6 +7,7 @@ A mobile-friendly, single-page content calendar generator built with HTML, CSS a
 - Generate 7, 15 or 30 days of social media ideas
 - Supports Instagram, Facebook and YouTube
 - Supports English, Hindi and Hinglish
+- Uses a content description to guide every generated post
 - Edit every generated cell
 - Regenerate one day at a time
 - Copy captions
